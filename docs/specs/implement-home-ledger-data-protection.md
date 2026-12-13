@@ -1,3 +1,5 @@
+> **Historical implementation/evidence record — non-authoritative.** Current requirements and lifecycle state live in the root [OpenSpec migration map](../../../../openspec/MIGRATION.md). Preserve this file for repository-local provenance; do not create or revise normative requirements here.
+
 # Rates Data Protection Commit Watermark
 
 Status: Implemented and locally verified (OpenSpec task 1.6), with task 1.7

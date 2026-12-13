@@ -21,6 +21,12 @@ docs/coding-standards.md
 
 Read this file first, then read the nearest nested `AGENTS.md` for the area being changed, then read the detailed standards and local implementation patterns.
 
+## Central OpenSpec authority
+
+Home Ledger normative requirements, accepted capabilities, active changes, and archived changes live only in the parent `../../openspec` project. Resolve that location from a full checkout or use `HOME_LEDGER_WORKSPACE_ROOT` as an explicit fallback. Repository-local documents may retain Rates implementation plans and evidence but must link central capability/change IDs and must not redefine requirements.
+
+If a standalone Rates clone cannot resolve the central root, report specification-governed work as unavailable. Do not run `openspec init`, create a replacement local OpenSpec project, or claim central specification compliance. Local restore, build, test, and lint commands remain usable.
+
 ---
 
 ## 1. Instruction Order

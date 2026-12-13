@@ -106,6 +106,59 @@ namespace HomeBudget.Components.IntegrationTests.DataProtection
         }
 
         [Test]
+        public async Task RateMutation_WhenDataProtectionAdmissionLockIsHeld_WaitsForTheSameDatabaseScopedFence()
+        {
+            var updateDate = new DateOnly(2041, 2, 5);
+            await using var lockConnection = new SqlConnection(TestContainers.MsSqlDbContainer.GetConnectionString());
+            await lockConnection.OpenAsync();
+            await lockConnection.ChangeDatabaseAsync("HomeBudget.DataProtection");
+            await using var acquireLock = new SqlCommand(
+                """
+                    DECLARE @Result INT;
+                    EXEC @Result = sys.sp_getapplock
+                        @Resource = N'HomeBudget.DataProtection.Admission.Global.v1',
+                        @LockMode = N'Exclusive',
+                        @LockOwner = N'Session',
+                        @LockTimeout = 30000;
+                    SELECT @Result;
+                    """,
+                lockConnection);
+            ((int)await acquireLock.ExecuteScalarAsync()).Should().BeGreaterThanOrEqualTo(0);
+
+            await using var scope = _webApp.Services.CreateAsyncScope();
+            var provider = scope.ServiceProvider.GetRequiredService<ICurrencyRatesWriteProvider>();
+            var write = provider.UpsertRatesWithSaveAsync(
+                new[]
+                {
+                    new HomeBudget.Components.CurrencyRates.Models.CurrencyRate
+                    {
+                        CurrencyId = 431,
+                        Name = "US Dollar",
+                        Abbreviation = "USD",
+                        Scale = 1,
+                        OfficialRate = 7.75m,
+                        RatePerUnit = 7.75m,
+                        UpdateDate = updateDate
+                    }
+                });
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            write.IsCompleted.Should().BeFalse();
+
+            await using var releaseLock = new SqlCommand(
+                """
+                    EXEC sys.sp_releaseapplock
+                        @Resource = N'HomeBudget.DataProtection.Admission.Global.v1',
+                        @LockOwner = N'Session';
+                    """,
+                lockConnection);
+            await releaseLock.ExecuteNonQueryAsync();
+
+            (await write).Should().Be(1);
+            (await CountRatesAsync(updateDate)).Should().Be(1);
+        }
+
+        [Test]
         public async Task AddRatesAsync_WhenMutationCommits_CreatesDurableRateReceipt()
         {
             var before = await GetMaximumCommitSequenceAsync();
